@@ -56,3 +56,17 @@ def test_secure_read_rejects_permissive_mode(tmp_path):
     os.chmod(path, 0o644)
     with pytest.raises(UnsafePathError):
         secure_read(path)
+
+
+
+def test_atomic_write_rejects_hard_linked_existing_file(tmp_path):
+    original = tmp_path / "credentials.json"
+    second_name = tmp_path / "old-credentials-copy"
+    atomic_write(original, b"old credential envelope")
+    os.link(original, second_name)
+
+    with pytest.raises(UnsafePathError):
+        atomic_write(original, b"emergency state without key")
+
+    assert secure_read(original) == b"old credential envelope"
+    assert secure_read(second_name) == b"old credential envelope"

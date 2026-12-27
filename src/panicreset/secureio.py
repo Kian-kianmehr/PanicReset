@@ -97,7 +97,11 @@ def atomic_write(path: Path, data: bytes, *, mode: int = 0o600) -> None:
         if existing is not None:
             if stat.S_ISLNK(existing.st_mode):
                 raise UnsafePathError(errno.ELOOP, "refusing to replace a symbolic link", str(path))
-            if not stat.S_ISREG(existing.st_mode) or existing.st_uid != os.geteuid():
+            if (
+                not stat.S_ISREG(existing.st_mode)
+                or existing.st_uid != os.geteuid()
+                or existing.st_nlink != 1
+            ):
                 raise UnsafePathError(errno.EPERM, "target is not a regular file owned by this user", str(path))
 
         fd = os.open(
