@@ -155,7 +155,7 @@ def test_encrypt_cli_refuses_to_overwrite_destination(monkeypatch, tmp_path, cap
 
     assert cli.main(["encrypt", str(source), str(destination)]) == 1
     assert destination.read_bytes() == b"keep me"
-    assert "never overwrite" in capsys.readouterr().err
+    assert "refusing to overwrite" in capsys.readouterr().err
 
 
 
