@@ -165,7 +165,7 @@ def test_legacy_v1_credentials_load_and_upgrade_on_next_write(auth_factory):
     legacy.pop("kdf_time_cost")
     legacy.pop("kdf_memory_cost")
     legacy.pop("kdf_parallelism")
-    atomic_write(auth.storage_path, (json.dumps(legacy) + "\\n").encode())
+    atomic_write(auth.storage_path, (json.dumps(legacy) + "\n").encode())
 
     reopened = auth_factory(path=auth.storage_path)
     assert reopened.unlock_vault_key("normal passphrase 2026") is not None
