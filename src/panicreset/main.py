@@ -1,95 +1,91 @@
-"""Command-line interface for PanicReset's local password configuration."""
+"""Command-line interface for PanicReset's local credential and vault model."""
+
+from __future__ import annotations
 
 import argparse
 import getpass
 import sys
 
+from panicreset import __version__
 from panicreset.auth import Authentication
-from panicreset.config import PASSWORD_FILE
+from panicreset.config import CREDENTIALS_FILE, LOCK_FILE
 from panicreset.logger import get_logger
 
 
 def get_authentication() -> Authentication:
-    return Authentication(PASSWORD_FILE)
+    return Authentication(CREDENTIALS_FILE, lock_path=LOCK_FILE)
 
 
 def setup() -> int:
     logger = get_logger()
-    auth = get_authentication()
-    if PASSWORD_FILE.exists():
-        print("PanicReset is already configured.")
-        return 1
-    password = getpass.getpass("Set password: ")
-    confirmation = getpass.getpass("Confirm password: ")
-    if not password:
-        print("Password cannot be empty.", file=sys.stderr)
-        return 1
-    if password != confirmation:
+    logger.info("credentials.enrollment_attempted")
+    normal = getpass.getpass("Normal password: ")
+    normal_confirmation = getpass.getpass("Confirm normal password: ")
+    duress = getpass.getpass("Duress password: ")
+    duress_confirmation = getpass.getpass("Confirm duress password: ")
+    if normal != normal_confirmation or duress != duress_confirmation:
         print("Passwords do not match.", file=sys.stderr)
         return 1
     try:
-        auth.setup_password(password)
-    except (OSError, ValueError) as error:
-        print(f"Configuration failed: {error}", file=sys.stderr)
-        logger.error("Password configuration failed")
+        get_authentication().setup(normal, duress)
+    except FileExistsError:
+        print("PanicReset is already configured.", file=sys.stderr)
         return 1
-    print("PanicReset configured successfully.")
-    logger.info("Password configured successfully")
+    except (OSError, ValueError):
+        print("Configuration failed. Check the private configuration directory.", file=sys.stderr)
+        return 1
+    print("PanicReset configured. No PAM or system-login integration was installed.")
     return 0
 
 
 def verify() -> int:
-    if not PASSWORD_FILE.exists():
-        print("PanicReset is not configured.", file=sys.stderr)
-        return 1
     password = getpass.getpass("Password: ")
-    if get_authentication().verify_password(password):
+    get_logger().info("authentication.attempted")
+    accepted = get_authentication().authenticate(password)
+    if accepted:
+        # The same ordinary response is used for both accepted credentials.
         print("Authentication successful.")
         return 0
-    print("Authentication failed.", file=sys.stderr)
-    get_logger().warning("Password verification failed")
+    print("Authentication failed or unavailable.", file=sys.stderr)
     return 1
 
 
 def change_password() -> int:
     logger = get_logger()
-    if not PASSWORD_FILE.exists():
-        print("PanicReset is not configured.", file=sys.stderr)
-        return 1
+    logger.info("credentials.change_attempted")
     old_password = getpass.getpass("Current password: ")
-    new_password = getpass.getpass("New password: ")
-    confirmation = getpass.getpass("Confirm new password: ")
-    if not new_password:
-        print("Password cannot be empty.", file=sys.stderr)
-        return 1
+    new_password = getpass.getpass("New normal password: ")
+    confirmation = getpass.getpass("Confirm new normal password: ")
     if new_password != confirmation:
         print("Passwords do not match.", file=sys.stderr)
         return 1
     try:
-        if get_authentication().change_password(old_password, new_password):
-            print("Password changed successfully.")
-            logger.info("Password changed successfully")
-            return 0
-    except (OSError, ValueError) as error:
-        print(f"Password change failed: {error}", file=sys.stderr)
-        logger.error("Password change failed")
+        changed = get_authentication().change_password(old_password, new_password)
+    except ValueError:
+        print("Password change failed.", file=sys.stderr)
         return 1
-    print("Authentication failed.", file=sys.stderr)
-    logger.warning("Password change authentication failed")
+    if changed:
+        print("Password changed successfully.")
+        return 0
+    print("Password change failed.", file=sys.stderr)
     return 1
 
 
 def status() -> int:
-    configured = PASSWORD_FILE.is_file() and not PASSWORD_FILE.is_symlink()
-    print(f"PanicReset: {'Configured' if configured else 'Not configured'}")
+    configured = get_authentication().is_configured()
+    print(f"PanicReset: {'Configured' if configured else 'Not configured or unavailable'}")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="panicreset",
-        description="Manage a local PanicReset password configuration. This does not trigger a duress or data-protection action.",
+        description=(
+            "Manage local PanicReset credentials and the application-managed encrypted-data model. "
+            "This does not integrate with PAM or lock arbitrary system files."
+        ),
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("command", nargs="?", choices=("setup", "verify", "change-password", "status"))
     args = parser.parse_args(argv)
     if args.command is None:

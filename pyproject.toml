@@ -4,19 +4,39 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "panicreset"
-version = "0.1.1"
-description = "Local password configuration utility for Linux"
+version = "0.2.0"
+description = "Local duress-credential and encrypted-data protection primitives for Linux"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 authors = [{ name = "Kian Kianmehr" }]
-dependencies = ["argon2-cffi>=23.1"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Security :: Cryptography",
+]
+dependencies = [
+  "argon2-cffi>=23.1.0",
+  "cryptography>=42.0.0",
+]
 
 [project.scripts]
 panicreset = "panicreset.main:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = [
+  "build>=1.2.2",
+  "mypy>=1.15",
+  "pip-audit>=2.8",
+  "pytest>=8.0",
+  "ruff>=0.11",
+  "twine>=6.0",
+]
 
 [tool.setuptools]
 package-dir = { "" = "src" }
@@ -26,3 +46,18 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+warn_unused_ignores = true
