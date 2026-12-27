@@ -11,8 +11,8 @@ from panicreset import __version__
 from panicreset.auth import Authentication
 from panicreset.config import CREDENTIALS_FILE, LOCK_FILE
 from panicreset.fileio import decrypt_file, encrypt_file
-from panicreset.vault import Vault
 from panicreset.logger import get_logger
+from panicreset.vault import Vault
 
 
 def get_authentication() -> Authentication:
@@ -107,7 +107,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command")
-    for name, help_text in (("encrypt", "Encrypt a private file into a new output file"), ("decrypt", "Decrypt a PanicReset file into a new output file")):
+    for name in ("setup", "verify", "change-password", "status"):
+        subparsers.add_parser(name)
+    for name, help_text in (
+        ("encrypt", "Encrypt a private file into a new output file"),
+        ("decrypt", "Decrypt a PanicReset file into a new output file"),
+    ):
         command_parser = subparsers.add_parser(name, help=help_text)
         command_parser.add_argument("source", help="existing private input file")
         command_parser.add_argument("destination", help="new output path; existing files are never overwritten")
