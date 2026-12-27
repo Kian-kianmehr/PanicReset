@@ -68,5 +68,5 @@ def test_atomic_write_rejects_hard_linked_existing_file(tmp_path):
     with pytest.raises(UnsafePathError):
         atomic_write(original, b"emergency state without key")
 
-    assert secure_read(original) == b"old credential envelope"
-    assert secure_read(second_name) == b"old credential envelope"
+    assert original.read_bytes() == b"old credential envelope"
+    assert second_name.read_bytes() == b"old credential envelope"
