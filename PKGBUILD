@@ -1,30 +1,37 @@
 pkgname=panicreset
 pkgver=0.1.0
-pkgrel=1
-pkgdesc="Emergency authentication and data protection utility for Linux"
+pkgrel=2
+pkgdesc="Emergency authentication utility for Linux"
 arch=('any')
 url="https://github.com/Kian-kianmehr/PanicReset"
 license=('MIT')
+
 depends=('python>=3.12' 'python-argon2-cffi')
-makedepends=('python-setuptools')
+makedepends=(
+    'python-build'
+    'python-installer'
+    'python-setuptools'
+    'python-wheel'
+)
 checkdepends=('python-pytest')
-source=("$pkgname-$pkgver.tar.gz")
-sha256sums=('SKIP')
+
+source=("$pkgname-$pkgver.tar.gz::https://github.com/Kian-kianmehr/PanicReset/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('1e0027929ad0f24953e36afecdb5571e5d37d751cea7c97f6943c0605e3606bc')
 
 build() {
-    cd "$srcdir/$pkgname-$pkgver"
-    python -m build --wheel --no-isolation
+    cd "$srcdir/PanicReset-$pkgver"
+    /usr/bin/python -m build --wheel --no-isolation
 }
 
 check() {
-    cd "$srcdir/$pkgname-$pkgver"
-    pytest -v
+    cd "$srcdir/PanicReset-$pkgver"
+    PYTHONPATH="$PWD/src" /usr/bin/python -m pytest -v
 }
 
 package() {
-    cd "$srcdir/$pkgname-$pkgver"
+    cd "$srcdir/PanicReset-$pkgver"
 
-    python -m installer \
+    /usr/bin/python -m installer \
         --destdir="$pkgdir" \
         dist/*.whl
 
