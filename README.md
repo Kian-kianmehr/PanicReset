@@ -8,7 +8,7 @@ PanicReset is an experimental Linux command-line project for separate normal and
 
 - Separate normal and duress password hashes using Argon2id.
 - Both hashes are checked during each authentication attempt. Passwords are never accepted as command-line arguments and are not written to logs.
-- A randomly generated 256-bit vault key, wrapped with AES-256-GCM using a key derived from the normal password with Argon2id.
+- A randomly generated 256-bit vault key, wrapped with AES-256-GCM using a key derived from the normal password with Argon2id. The wrapping KDF parameters are stored with the credential record, bounded on load, and retained across password changes; version-1 records are migrated using the original default parameters on their next write.
 - A duress authentication atomically records an emergency state and removes the active wrapped-key envelope from the credential configuration. The normal credential can no longer unlock the application-managed vault after that transition.
 - Authenticated encryption for byte strings explicitly passed to the `Vault` API.
 - CLI file encryption and decryption for private, owner-owned input files up to 256 MiB; outputs are created with mode `0600` and are never overwritten.
