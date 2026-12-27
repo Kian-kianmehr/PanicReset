@@ -176,3 +176,13 @@ def test_legacy_v1_credentials_load_and_upgrade_on_next_write(auth_factory):
     assert upgraded["kdf_time_cost"] == 3
     assert upgraded["kdf_memory_cost"] == 65_536
     assert upgraded["kdf_parallelism"] == 1
+
+def test_constructor_rejects_unsafe_kdf_parameters(auth_factory, tmp_path):
+    import pytest
+
+    with pytest.raises(ValueError):
+        auth_factory(path=tmp_path / "bad.json", kdf_memory_cost=512)
+    with pytest.raises(ValueError):
+        auth_factory(path=tmp_path / "bad2.json", kdf_time_cost=0)
+    with pytest.raises(ValueError):
+        auth_factory(path=tmp_path / "bad3.json", kdf_parallelism=9)
