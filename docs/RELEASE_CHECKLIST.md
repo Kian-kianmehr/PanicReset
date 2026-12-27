@@ -21,6 +21,9 @@ This checklist is for a maintainer preparing a test release. Completing it does 
 - [ ] Verify that source files remain unchanged after encryption and that no output is overwritten.
 - [ ] Verify that uninstalling the package leaves user data untouched.
 
+- [ ] Verify credential-format v1-to-v2 migration with disposable test credentials.
+- [ ] Verify persisted Argon2id wrapping parameters survive process restart and password change.
+
 ## Host and packaging validation
 
 - [ ] Build the Arch package in a clean Arch VM using `makepkg -s`.
@@ -38,4 +41,4 @@ This checklist is for a maintainer preparing a test release. Completing it does 
 
 ## Current release status
 
-PanicReset 0.2.0 is an experimental user-space CLI and library. It is testable with disposable files and credentials, but it is not a complete login-integrated or full-device protection product. No Linux distribution is currently declared supported.
+PanicReset 0.2.1 is an experimental user-space CLI and library. It is testable with disposable files and credentials, but it is not a complete login-integrated or full-device protection product. No Linux distribution is currently declared supported.
