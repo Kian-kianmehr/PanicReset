@@ -1,0 +1,7 @@
+panicreset (0.2.0-1) unstable; urgency=medium
+
+  * Add separate Argon2id normal and duress credentials.
+  * Add an application-managed authenticated-encryption vault API.
+  * Document that PAM and system integration are not implemented.
+
+ -- Kian Kianmehr <137693198+Kian-kianmehr@users.noreply.github.com>  Mon, 28 Dec 2026 00:00:00 +0000

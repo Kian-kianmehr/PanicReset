@@ -1,0 +1,15 @@
+Source: panicreset
+Section: utils
+Priority: optional
+Maintainer: Kian Kianmehr <137693198+Kian-kianmehr@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), dh-python, pybuild-plugin-pyproject, python3-all, python3-argon2, python3-cryptography, python3-setuptools
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: panicreset
+Architecture: all
+Depends: ${misc:Depends}, ${python3:Depends}, python3-argon2, python3-cryptography
+Description: local duress-credential and encrypted-data protection primitives
+ PanicReset is an experimental Linux command-line application providing
+ Argon2id credential verification and an application-managed encrypted-data
+ model. It does not install PAM configuration or protect arbitrary files.
