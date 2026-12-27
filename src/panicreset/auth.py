@@ -28,7 +28,7 @@ class Authentication:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as file:
                 os.fchmod(file.fileno(), 0o600)
-                file.write(hashed_password + "\\n")
+                file.write(hashed_password + "\n")
                 file.flush()
                 os.fsync(file.fileno())
             os.replace(temp_path, self.storage_path)
