@@ -12,8 +12,8 @@ import os
 import secrets
 import stat
 from contextlib import contextmanager
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 _DIR_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
 _FILE_FLAGS = getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)

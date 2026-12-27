@@ -7,9 +7,9 @@ PAM, systemd, display-manager, bootloader, or disk-encryption configuration.
 from __future__ import annotations
 
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 from panicreset.distro import Distribution, detect_distribution
 
