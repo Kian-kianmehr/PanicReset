@@ -90,8 +90,11 @@ def main(argv: list[str] | None = None) -> int:
         prog="panicreset",
         description="Manage a local PanicReset password configuration. This does not trigger a duress or data-protection action.",
     )
-    parser.add_argument("command", choices=("setup", "verify", "change-password", "status"))
+    parser.add_argument("command", nargs="?", choices=("setup", "verify", "change-password", "status"))
     args = parser.parse_args(argv)
+    if args.command is None:
+        parser.print_help()
+        return 0
     return {
         "setup": setup,
         "verify": verify,
