@@ -4,25 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "panicreset"
-version = "0.1.0"
-description = "Emergency authentication and data protection utility for Linux"
+version = "0.1.1"
+description = "Local password configuration utility for Linux"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
-authors = [
-    { name = "Kian Kianmehr" }
-]
-dependencies = [
-    "argon2-cffi>=23.1"
-]
+authors = [{ name = "Kian Kianmehr" }]
+dependencies = ["argon2-cffi>=23.1"]
 
 [project.scripts]
 panicreset = "panicreset.main:main"
 
 [project.optional-dependencies]
-dev = [
-    "pytest>=8.0"
-]
+dev = ["pytest>=8.0"]
 
 [tool.setuptools]
 package-dir = { "" = "src" }
