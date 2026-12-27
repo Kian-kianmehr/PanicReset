@@ -1,15 +1,23 @@
 pkgname=panicreset
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
-pkgdesc="Local duress-credential and encrypted-data protection primitives"
+pkgdesc="Local credential and application-managed encrypted-file utility"
 arch=('any')
 url="https://github.com/Kian-kianmehr/PanicReset"
 license=('MIT')
+
 depends=('python>=3.12' 'python-argon2-cffi' 'python-cryptography')
 makedepends=('git' 'python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 checkdepends=('python-pytest')
-source=("git+https://github.com/Kian-kianmehr/PanicReset.git#branch=master")
+
+# Pin the exact upstream source commit used for 0.2.0; do not build from moving master.
+_commit='9bf16496bf4dd37fdd6c9832ac91ba3da9c8d341'
+source=("git+https://github.com/Kian-kianmehr/PanicReset.git#commit=${_commit}")
 sha256sums=('SKIP')
+
+prepare() {
+    git -C "$srcdir/PanicReset" clean -dfx
+}
 
 build() {
     cd "$srcdir/PanicReset"

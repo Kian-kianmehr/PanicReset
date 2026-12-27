@@ -11,6 +11,9 @@ from panicreset.auth import Authentication
 def auth_factory(tmp_path: Path):
     def factory(path: Path | None = None, **kwargs) -> Authentication:
         kwargs.setdefault("sleeper", lambda _seconds: None)
+        kwargs.setdefault("kdf_time_cost", 1)
+        kwargs.setdefault("kdf_memory_cost", 1024)
+        kwargs.setdefault("kdf_parallelism", 1)
         storage = path or (tmp_path / "private" / "credentials.json")
         return Authentication(
             storage,
@@ -22,9 +25,6 @@ def auth_factory(tmp_path: Path):
                 salt_len=16,
                 type=Type.ID,
             ),
-            kdf_time_cost=1,
-            kdf_memory_cost=1024,
-            kdf_parallelism=1,
             **kwargs,
         )
     return factory

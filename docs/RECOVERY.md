@@ -2,7 +2,7 @@
 
 ## Before enrollment
 
-PanicReset 0.2.0 has no recovery bypass after the emergency state transition. Before enrolling, understand that a duress authentication removes the active wrapped-vault-key envelope from the current configuration. Data encrypted only with that envelope may become permanently unavailable through the application.
+PanicReset 0.2.1 has no recovery bypass after the emergency state transition. Before enrolling, understand that a duress authentication removes the active wrapped-vault-key envelope from the current configuration. Data encrypted only with that envelope may become permanently unavailable through the application.
 
 Test with disposable data first. Do not enroll on a machine containing irreplaceable files until the storage design, backups, recovery process, and consequences have been independently reviewed.
 

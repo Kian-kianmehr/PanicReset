@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "panicreset"
-version = "0.2.0"
+version = "0.2.1"
 description = "Local duress-credential and encrypted-data protection primitives for Linux"
 readme = "README.md"
 requires-python = ">=3.12"

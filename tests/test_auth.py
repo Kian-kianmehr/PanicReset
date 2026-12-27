@@ -130,3 +130,59 @@ def test_duress_authentication_bypasses_invalid_attempt_backoff(auth_factory):
     assert delays == [1.0]
     assert auth.authenticate("duress passphrase 2026") is True
     assert delays == [1.0]
+
+def test_vault_kdf_parameters_are_persisted_and_used_after_reopen(auth_factory):
+    auth = auth_factory(kdf_time_cost=1, kdf_memory_cost=1024, kdf_parallelism=1)
+    auth.setup("normal passphrase 2026", "duress passphrase 2026")
+
+    record = json.loads(secure_read(auth.storage_path))
+    assert record["version"] == 2
+    assert record["kdf_time_cost"] == 1
+    assert record["kdf_memory_cost"] == 1024
+    assert record["kdf_parallelism"] == 1
+
+    reopened = auth_factory(
+        path=auth.storage_path,
+        kdf_time_cost=3,
+        kdf_memory_cost=65_536,
+        kdf_parallelism=1,
+    )
+    assert reopened.unlock_vault_key("normal passphrase 2026") is not None
+    assert reopened.change_password(
+        "normal passphrase 2026",
+        "replacement passphrase 2026",
+    ) is True
+    assert reopened.unlock_vault_key("replacement passphrase 2026") is not None
+
+
+def test_legacy_v1_credentials_load_and_upgrade_on_next_write(auth_factory):
+    from panicreset.secureio import atomic_write
+
+    auth = auth_factory(kdf_time_cost=3, kdf_memory_cost=65_536, kdf_parallelism=1)
+    auth.setup("normal passphrase 2026", "duress passphrase 2026")
+    legacy = json.loads(secure_read(auth.storage_path))
+    legacy["version"] = 1
+    legacy.pop("kdf_time_cost")
+    legacy.pop("kdf_memory_cost")
+    legacy.pop("kdf_parallelism")
+    atomic_write(auth.storage_path, (json.dumps(legacy) + "\n").encode())
+
+    reopened = auth_factory(path=auth.storage_path)
+    assert reopened.unlock_vault_key("normal passphrase 2026") is not None
+    assert reopened.authenticate("incorrect passphrase 2026") is False
+
+    upgraded = json.loads(secure_read(auth.storage_path))
+    assert upgraded["version"] == 2
+    assert upgraded["kdf_time_cost"] == 3
+    assert upgraded["kdf_memory_cost"] == 65_536
+    assert upgraded["kdf_parallelism"] == 1
+
+def test_constructor_rejects_unsafe_kdf_parameters(auth_factory, tmp_path):
+    import pytest
+
+    with pytest.raises(ValueError):
+        auth_factory(path=tmp_path / "bad.json", kdf_memory_cost=512)
+    with pytest.raises(ValueError):
+        auth_factory(path=tmp_path / "bad2.json", kdf_time_cost=0)
+    with pytest.raises(ValueError):
+        auth_factory(path=tmp_path / "bad3.json", kdf_parallelism=9)
