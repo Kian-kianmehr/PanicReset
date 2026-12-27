@@ -90,7 +90,7 @@ def process_file(source: str, destination: str, *, decrypt: bool) -> int:
     except FileExistsError:
         print("Output already exists; refusing to overwrite it.", file=sys.stderr)
         return 1
-    except (OSError, ValueError, PermissionError):
+    except (OSError, ValueError):
         print("File operation failed; check credentials, file permissions, and input format.", file=sys.stderr)
         return 1
     print("File operation completed.")

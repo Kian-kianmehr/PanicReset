@@ -8,13 +8,14 @@ PanicReset 0.2.0 is a user-space Python library and CLI. Its trusted computing b
 
 - `auth.py`: enrollment, dual Argon2id verification, password changes, lockout metadata, and the emergency state transition.
 - `crypto.py`: Argon2id derivation and AES-256-GCM key wrapping / authenticated encryption.
-- `vault.py`: caller-facing API that only obtains the vault key after a normal authentication.
+- `vault.py`: caller-facing byte API that only obtains the vault key after a normal authentication.
+- `fileio.py`: bounded file-level encryption/decryption; reads private regular files and creates new output files without replacement.
 - `state.py`: explicit accepted/rejected/emergency state values.
-- `secureio.py`: no-follow directory traversal, owner/mode checks, atomic writes, `fsync`, and cross-process locking.
+- `secureio.py`: no-follow directory traversal, owner/mode/link-count checks, atomic replacement and no-overwrite creation, `fsync`, and cross-process locking.
 - `logger.py`: structured event logging with a fixed event allowlist and no credential outcome or role.
 - `distro.py`: read-only parser for `/etc/os-release`.
 - `host.py`: read-only observations of candidate package managers, systemd, display-manager service links, existing PAM files, `cryptsetup`, and boot paths. These hints never trigger system changes.
-- `main.py`: interactive CLI; passwords are never command-line arguments.
+- `main.py`: interactive CLI; passwords are never command-line arguments. `encrypt` and `decrypt` operate on individual private files and never delete the source.
 
 ## Enrollment and key lifecycle
 
@@ -35,7 +36,7 @@ Vault byte strings are encoded as a four-byte format marker (`PRV1`), a fresh 96
 
 Credential operations use an advisory `flock` on a private lock file. Credential replacements use a temporary file in the same directory, `fsync` the file, rename atomically, then `fsync` the containing directory. Paths are walked from `/` with `O_NOFOLLOW`; final files are opened with `O_NOFOLLOW` and checked for type, owner, and permissions.
 
-These checks reduce symlink and partial-write hazards. They do not defend against a malicious same-UID process racing the application, root, kernel compromise, malicious filesystems, or storage hardware that violates flush guarantees.
+File encryption reads at most 256 MiB into memory. Output creation writes and fsyncs a same-directory temporary file, links it to the destination only if that name does not already exist, removes the temporary name, and fsyncs the directory. Existing output paths are never replaced. These checks reduce symlink and partial-write hazards. They do not defend against a malicious same-UID process racing the application, root, kernel compromise, malicious filesystems, or storage hardware that violates flush guarantees.
 
 ## Emergency-state semantics
 

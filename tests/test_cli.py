@@ -156,3 +156,33 @@ def test_encrypt_cli_refuses_to_overwrite_destination(monkeypatch, tmp_path, cap
     assert cli.main(["encrypt", str(source), str(destination)]) == 1
     assert destination.read_bytes() == b"keep me"
     assert "never overwrite" in capsys.readouterr().err
+
+
+
+def test_decrypt_cli_fails_closed_after_duress_transition(monkeypatch, tmp_path, capsys):
+    from argon2 import PasswordHasher
+    from argon2.low_level import Type
+
+    credentials = _configure_paths(monkeypatch, tmp_path)
+    auth = cli.Authentication(
+        credentials,
+        lock_path=tmp_path / "config" / ".credentials.lock",
+        kdf_memory_cost=1024,
+        kdf_time_cost=1,
+    )
+    auth.hasher = PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1, type=Type.ID)
+    auth.setup("normal passphrase 2026", "duress passphrase 2026")
+    monkeypatch.setattr(cli, "get_authentication", lambda: auth)
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _: "normal passphrase 2026")
+
+    source = tmp_path / "source.txt"
+    source.write_bytes(b"private test payload")
+    source.chmod(0o600)
+    encrypted = tmp_path / "source.prv"
+    assert cli.main(["encrypt", str(source), str(encrypted)]) == 0
+
+    auth.authenticate("duress passphrase 2026")
+    restored = tmp_path / "restored.txt"
+    assert cli.main(["decrypt", str(encrypted), str(restored)]) == 1
+    assert not restored.exists()
+    assert "File operation failed" in capsys.readouterr().err
