@@ -1,106 +1,57 @@
 # PanicReset
 
-**PanicReset** is a Linux command-line utility for managing an emergency authentication configuration.
+PanicReset is a small Linux CLI for setting, verifying, and changing a local password. Passwords are stored as Argon2id hashes under the user's XDG configuration directory.
 
-## Features
-
-- Secure password hashing using Argon2.
-- Password setup and confirmation.
-- Password verification.
-- Password changes with current-password verification.
-- Configuration and application logging.
-- XDG Base Directory support.
-- Atomic password-hash file updates.
+> **Scope and safety:** this release is a local password-configuration tool only. It does not implement a duress password, panic trigger, data lockdown, encryption, secure deletion, account recovery, or PAM/login-manager integration. Do not rely on it as an emergency-response or anti-coercion security system.
 
 ## Requirements
 
 - Linux
-- Python 3.12 or newer
+- Python 3.12+
 - `argon2-cffi`
 
-## Installation
-
-### Install from source
-
-Clone the repository:
+## Install from source
 
 ```bash
 git clone https://github.com/Kian-kianmehr/PanicReset.git
 cd PanicReset
-```
-
-Create and activate a virtual environment:
-
-```bash
 python -m venv .venv
 source .venv/bin/activate
+python -m pip install -e '.[dev]'
 ```
 
-Install the application:
+## Commands
+
+- `panicreset setup` — create the local password (prompts twice).
+- `panicreset verify` — verify the password interactively.
+- `panicreset change-password` — change it after verifying the current password.
+- `panicreset status` — report whether a password file exists.
+- `panicreset --help` — show command help.
+
+The password is never accepted as a command-line argument, to avoid exposing it in shell history or process listings.
+
+## Storage
+
+- Hash: `$XDG_CONFIG_HOME/panicreset/password.hash` (defaults to `~/.config/panicreset/password.hash`).
+- Log: `$XDG_DATA_HOME/panicreset/panicreset.log` (defaults to `~/.local/share/panicreset/panicreset.log`).
+
+PanicReset creates the configuration directory with owner-only permissions and writes the hash via a same-directory temporary file and atomic replacement. Back up or remove these files yourself; the application does not provide recovery or secure erasure.
+
+## Tests
 
 ```bash
-python -m pip install .
+python -m pip install -e '.[dev]'
+python -m pytest -q
 ```
 
-## Usage
+## Arch Linux
 
-### Configure PanicReset
+A PKGBUILD is provided. Build it in a clean Arch build environment and verify the resulting package before installing it. The PKGBUILD currently tracks the development branch until a versioned release tag is created; it is not an official Arch repository package.
 
-```bash
-panicreset setup
-```
+## Security reporting
 
-You will be prompted to enter and confirm a password.
-
-### Check configuration status
-
-```bash
-panicreset status
-```
-
-### Change the password
-
-```bash
-panicreset change-password
-```
-
-The current password must be provided before a new password can be configured.
-
-## Data Locations
-
-PanicReset follows the XDG Base Directory specification.
-
-| File | Default location |
-|---|---|
-| Configuration | `~/.config/panicreset/` |
-| Password hash | `~/.config/panicreset/password.hash` |
-| Application logs | `~/.local/share/panicreset/panicreset.log` |
-
-The `XDG_CONFIG_HOME` and `XDG_DATA_HOME` environment variables can override these locations.
-
-## Security
-
-- Passwords are hashed using Argon2 rather than stored in plaintext.
-- The password hash file is created with restrictive file permissions.
-- Password updates use an atomic file replacement strategy.
-- Passwords are not intentionally written to application logs.
-
-**Important:** PanicReset's current implementation manages authentication configuration. It does not encrypt disks, erase files, integrate with the Linux login manager, or provide a disk-wiping mechanism.
-
-## Development
-
-Install development dependencies:
-
-```bash
-python -m pip install pytest
-```
-
-Run the test suite:
-
-```bash
-pytest -v
-```
+Please do not publish exploitable vulnerabilities in public issues. Contact the maintainer privately through GitHub.
 
 ## License
 
-License information will be added before the first public release.
+MIT. See [LICENSE](LICENSE).
