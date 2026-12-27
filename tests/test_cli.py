@@ -100,3 +100,59 @@ def test_status_does_not_disclose_emergency_state(monkeypatch, tmp_path, capsys)
     assert cli.status() == 0
     emergency_output = capsys.readouterr().out
     assert ready_output == emergency_output == "PanicReset: Configured\n"
+
+
+
+def test_encrypt_decrypt_cli_round_trip(monkeypatch, tmp_path):
+    from argon2 import PasswordHasher
+    from argon2.low_level import Type
+
+    credentials = _configure_paths(monkeypatch, tmp_path)
+    auth = cli.Authentication(
+        credentials,
+        lock_path=tmp_path / "config" / ".credentials.lock",
+        kdf_memory_cost=1024,
+        kdf_time_cost=1,
+    )
+    auth.hasher = PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1, type=Type.ID)
+    auth.setup("normal passphrase 2026", "duress passphrase 2026")
+    monkeypatch.setattr(cli, "get_authentication", lambda: auth)
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _: "normal passphrase 2026")
+
+    source = tmp_path / "source.txt"
+    source.write_bytes(b"private test payload")
+    source.chmod(0o600)
+    encrypted = tmp_path / "source.prv"
+    decrypted = tmp_path / "restored.txt"
+
+    assert cli.main(["encrypt", str(source), str(encrypted)]) == 0
+    assert encrypted.read_bytes() != source.read_bytes()
+    assert cli.main(["decrypt", str(encrypted), str(decrypted)]) == 0
+    assert decrypted.read_bytes() == source.read_bytes()
+
+
+def test_encrypt_cli_refuses_to_overwrite_destination(monkeypatch, tmp_path, capsys):
+    from argon2 import PasswordHasher
+    from argon2.low_level import Type
+
+    credentials = _configure_paths(monkeypatch, tmp_path)
+    auth = cli.Authentication(
+        credentials,
+        lock_path=tmp_path / "config" / ".credentials.lock",
+        kdf_memory_cost=1024,
+        kdf_time_cost=1,
+    )
+    auth.hasher = PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1, type=Type.ID)
+    auth.setup("normal passphrase 2026", "duress passphrase 2026")
+    monkeypatch.setattr(cli, "get_authentication", lambda: auth)
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _: "normal passphrase 2026")
+
+    source = tmp_path / "source.txt"
+    source.write_bytes(b"payload")
+    source.chmod(0o600)
+    destination = tmp_path / "existing.prv"
+    destination.write_bytes(b"keep me")
+
+    assert cli.main(["encrypt", str(source), str(destination)]) == 1
+    assert destination.read_bytes() == b"keep me"
+    assert "never overwrite" in capsys.readouterr().err

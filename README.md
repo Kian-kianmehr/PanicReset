@@ -11,6 +11,7 @@ PanicReset is an experimental Linux command-line project for separate normal and
 - A randomly generated 256-bit vault key, wrapped with AES-256-GCM using a key derived from the normal password with Argon2id.
 - A duress authentication atomically records an emergency state and removes the active wrapped-key envelope from the credential configuration. The normal credential can no longer unlock the application-managed vault after that transition.
 - Authenticated encryption for byte strings explicitly passed to the `Vault` API.
+- CLI file encryption and decryption for private, owner-owned input files up to 256 MiB; outputs are created with mode `0600` and are never overwritten.
 - Owner-only configuration, key-envelope, lock, and audit-log files; no-follow path traversal checks; same-directory atomic replacement; file and directory `fsync`; cross-process credential locking; and bounded invalid-attempt backoff.
 - Read-only distribution and host-integration-surface detection for package managers, systemd, display managers, PAM files, disk-encryption tooling, and boot paths.
 - Unit tests for authentication, emergency transitions, vault encryption, symlinks, permissions, failed atomic writes, and concurrent calls.
@@ -76,6 +77,15 @@ panicreset change-password
 ```
 
 This operation requires the current normal password, re-wraps the same vault key, and leaves the duress credential unchanged. Entering the duress credential during this operation triggers the emergency transition instead. There is intentionally no `reset` command that silently restores an emergency-locked vault.
+
+Encrypt and decrypt individual private files:
+
+```bash
+panicreset encrypt ~/private/notes.txt ~/private/notes.txt.prv
+panicreset decrypt ~/private/notes.txt.prv ~/private/notes-restored.txt
+```
+
+The input must be an owner-owned regular file with mode `0600` or stricter and no symbolic-link path components. The destination must not already exist. Encryption does not delete the plaintext source; verify the ciphertext and manage the original, backups, and snapshots according to your threat model. Files larger than 256 MiB are rejected. The command prompts for the normal passphrase and never accepts it as an argument.
 
 Check whether a configuration is readable without disclosing its emergency state:
 

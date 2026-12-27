@@ -70,3 +70,25 @@ def test_atomic_write_rejects_hard_linked_existing_file(tmp_path):
 
     assert original.read_bytes() == b"old credential envelope"
     assert second_name.read_bytes() == b"old credential envelope"
+
+
+def test_atomic_create_never_overwrites_existing_file(tmp_path):
+    from panicreset.secureio import atomic_create
+
+    path = tmp_path / "output.bin"
+    atomic_create(path, b"first")
+    with pytest.raises(FileExistsError):
+        atomic_create(path, b"second")
+    assert path.read_bytes() == b"first"
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_atomic_create_removes_temporary_file_on_collision(tmp_path):
+    from panicreset.secureio import atomic_create
+
+    path = tmp_path / "output.bin"
+    path.write_bytes(b"existing")
+    with pytest.raises(FileExistsError):
+        atomic_create(path, b"new")
+    assert path.read_bytes() == b"existing"
+    assert not list(tmp_path.glob(".panicreset-*.tmp"))

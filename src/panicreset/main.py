@@ -5,10 +5,13 @@ from __future__ import annotations
 import argparse
 import getpass
 import sys
+from pathlib import Path
 
 from panicreset import __version__
 from panicreset.auth import Authentication
 from panicreset.config import CREDENTIALS_FILE, LOCK_FILE
+from panicreset.fileio import decrypt_file, encrypt_file
+from panicreset.vault import Vault
 from panicreset.logger import get_logger
 
 
@@ -77,6 +80,23 @@ def status() -> int:
     return 0
 
 
+
+def process_file(source: str, destination: str, *, decrypt: bool) -> int:
+    password = getpass.getpass("Normal password: ")
+    vault = Vault(get_authentication())
+    operation = decrypt_file if decrypt else encrypt_file
+    try:
+        operation(Path(source), Path(destination), vault, password)
+    except FileExistsError:
+        print("Output already exists; refusing to overwrite it.", file=sys.stderr)
+        return 1
+    except (OSError, ValueError, PermissionError):
+        print("File operation failed; check credentials, file permissions, and input format.", file=sys.stderr)
+        return 1
+    print("File operation completed.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="panicreset",
@@ -86,17 +106,20 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("command", nargs="?", choices=("setup", "verify", "change-password", "status"))
+    subparsers = parser.add_subparsers(dest="command")
+    for name, help_text in (("encrypt", "Encrypt a private file into a new output file"), ("decrypt", "Decrypt a PanicReset file into a new output file")):
+        command_parser = subparsers.add_parser(name, help=help_text)
+        command_parser.add_argument("source", help="existing private input file")
+        command_parser.add_argument("destination", help="new output path; existing files are never overwritten")
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
         return 0
-    return {
-        "setup": setup,
-        "verify": verify,
-        "change-password": change_password,
-        "status": status,
-    }[args.command]()
+    if args.command == "encrypt":
+        return process_file(args.source, args.destination, decrypt=False)
+    if args.command == "decrypt":
+        return process_file(args.source, args.destination, decrypt=True)
+    return {"setup": setup, "verify": verify, "change-password": change_password, "status": status}[args.command]()
 
 
 if __name__ == "__main__":

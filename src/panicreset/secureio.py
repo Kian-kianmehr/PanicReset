@@ -133,6 +133,50 @@ def atomic_write(path: Path, data: bytes, *, mode: int = 0o600) -> None:
         os.close(directory_fd)
 
 
+
+def atomic_create(path: Path, data: bytes, *, mode: int = 0o600) -> None:
+    """Atomically create a new private file without replacing an existing path."""
+    if mode & 0o077:
+        raise ValueError("private files must not grant group or other permissions")
+    directory_fd, name = _open_parent(Path(path), create=True)
+    temp_name = f".panicreset-{secrets.token_hex(12)}.tmp"
+    try:
+        fd = os.open(
+            temp_name,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | _FILE_FLAGS,
+            mode,
+            dir_fd=directory_fd,
+        )
+        try:
+            os.fchmod(fd, mode)
+            view = memoryview(data)
+            while view:
+                written = os.write(fd, view)
+                if written <= 0:
+                    raise OSError(errno.EIO, "short write")
+                view = view[written:]
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        # link() is atomic and fails if the destination already exists.
+        os.link(
+            temp_name,
+            name,
+            src_dir_fd=directory_fd,
+            dst_dir_fd=directory_fd,
+            follow_symlinks=False,
+        )
+        os.unlink(temp_name, dir_fd=directory_fd)
+        os.fsync(directory_fd)
+    except Exception:
+        try:
+            os.unlink(temp_name, dir_fd=directory_fd)
+        except FileNotFoundError:
+            pass
+        raise
+    finally:
+        os.close(directory_fd)
+
 def secure_read(path: Path, *, max_bytes: int = 1_048_576) -> bytes:
     """Read a private regular file without following a final or parent symlink."""
     directory_fd, name = _open_parent(Path(path), create=False)
