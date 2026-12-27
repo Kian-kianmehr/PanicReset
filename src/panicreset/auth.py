@@ -27,7 +27,7 @@ from panicreset.secureio import UnsafePathError, atomic_write, exclusive_lock, s
 from panicreset.state import AuthResult, EmergencyState
 
 MIN_PASSWORD_LENGTH = 12
-CONFIG_VERSION = 1
+CONFIG_VERSION = 2
 MAX_FAILURES = 1_000_000
 
 
@@ -45,6 +45,9 @@ class _Record:
     state: EmergencyState
     failures: int
     blocked_until: float
+    kdf_time_cost: int = 3
+    kdf_memory_cost: int = 65_536
+    kdf_parallelism: int = 1
 
 
 def _b64encode(value: bytes | None) -> str | None:
@@ -141,6 +144,9 @@ class Authentication:
                 wrap_nonce=nonce,
                 wrapped_key=wrapped_key,
                 state=EmergencyState.READY,
+                kdf_time_cost=self.kdf_time_cost,
+                kdf_memory_cost=self.kdf_memory_cost,
+                kdf_parallelism=self.kdf_parallelism,
                 failures=0,
                 blocked_until=0.0,
             )
@@ -194,9 +200,9 @@ class Authentication:
                         record.wrapped_key,
                         record.wrap_salt,
                         record.wrap_nonce,
-                        time_cost=self.kdf_time_cost,
-                        memory_cost=self.kdf_memory_cost,
-                        parallelism=self.kdf_parallelism,
+                        time_cost=record.kdf_time_cost,
+                        memory_cost=record.kdf_memory_cost,
+                        parallelism=record.kdf_parallelism,
                     )
         except (OSError, ConfigurationError, TypeError, ValueError, VaultAuthenticationError):
             return None
@@ -231,9 +237,9 @@ class Authentication:
                         record.wrapped_key,
                         record.wrap_salt,
                         record.wrap_nonce,
-                        time_cost=self.kdf_time_cost,
-                        memory_cost=self.kdf_memory_cost,
-                        parallelism=self.kdf_parallelism,
+                        time_cost=record.kdf_time_cost,
+                        memory_cost=record.kdf_memory_cost,
+                        parallelism=record.kdf_parallelism,
                     )
                     salt = secrets.token_bytes(16)
                     nonce = secrets.token_bytes(NONCE_SIZE)
@@ -242,9 +248,9 @@ class Authentication:
                         key,
                         salt,
                         nonce,
-                        time_cost=self.kdf_time_cost,
-                        memory_cost=self.kdf_memory_cost,
-                        parallelism=self.kdf_parallelism,
+                        time_cost=record.kdf_time_cost,
+                        memory_cost=record.kdf_memory_cost,
+                        parallelism=record.kdf_parallelism,
                     )
                     changed = _Record(
                         normal_hash=self.hasher.hash(new_password),
@@ -253,6 +259,9 @@ class Authentication:
                         wrap_nonce=nonce,
                         wrapped_key=wrapped_key,
                         state=record.state,
+                        kdf_time_cost=record.kdf_time_cost,
+                        kdf_memory_cost=record.kdf_memory_cost,
+                        kdf_parallelism=record.kdf_parallelism,
                         failures=0,
                         blocked_until=0.0,
                     )
@@ -291,6 +300,9 @@ class Authentication:
                     record.state,
                     0,
                     0.0,
+                    record.kdf_time_cost,
+                    record.kdf_memory_cost,
+                    record.kdf_parallelism,
                 )
                 atomic_write(self.storage_path, self._serialize(reset))
             return AuthResult.AUTHENTICATED, 0.0
@@ -309,6 +321,9 @@ class Authentication:
             record.state,
             failures,
             blocked_until,
+            record.kdf_time_cost,
+            record.kdf_memory_cost,
+            record.kdf_parallelism,
         )
         atomic_write(self.storage_path, self._serialize(failed))
         result = AuthResult.LOCKED if delay > 0 else AuthResult.REJECTED
@@ -323,6 +338,9 @@ class Authentication:
             wrapped_key=None,
             state=EmergencyState.ACTIVE,
             failures=0,
+            kdf_time_cost=record.kdf_time_cost,
+            kdf_memory_cost=record.kdf_memory_cost,
+            kdf_parallelism=record.kdf_parallelism,
             blocked_until=0.0,
         )
         atomic_write(self.storage_path, self._serialize(active))
@@ -347,7 +365,7 @@ class Authentication:
         except (UnicodeError, json.JSONDecodeError, UnsafePathError) as error:
             raise ConfigurationError("credential configuration is unavailable") from error
 
-        required = {
+        legacy_required = {
             "version",
             "normal_hash",
             "duress_hash",
@@ -358,12 +376,18 @@ class Authentication:
             "failures",
             "blocked_until",
         }
+        current_required = legacy_required | {
+            "kdf_time_cost",
+            "kdf_memory_cost",
+            "kdf_parallelism",
+        }
         version = data.get("version") if isinstance(data, dict) else None
         if (
             not isinstance(data, dict)
-            or set(data) != required
             or isinstance(version, bool)
-            or version != CONFIG_VERSION
+            or (version == 1 and set(data) != legacy_required)
+            or (version == CONFIG_VERSION and set(data) != current_required)
+            or version not in (1, CONFIG_VERSION)
         ):
             raise ConfigurationError("unsupported or malformed credential configuration")
         normal_hash = data["normal_hash"]
@@ -401,6 +425,21 @@ class Authentication:
         if not math.isfinite(float(blocked_until)) or blocked_until < 0:
             raise ConfigurationError("invalid rate-limit state")
 
+        kdf_values = (
+            data.get("kdf_time_cost", 3),
+            data.get("kdf_memory_cost", 65_536),
+            data.get("kdf_parallelism", 1),
+        )
+        if any(isinstance(value, bool) or not isinstance(value, int) for value in kdf_values):
+            raise ConfigurationError("invalid key-derivation parameters")
+        kdf_time_cost, kdf_memory_cost, kdf_parallelism = kdf_values
+        if not (
+            1 <= kdf_time_cost <= 10
+            and 1_024 <= kdf_memory_cost <= 262_144
+            and 1 <= kdf_parallelism <= 8
+        ):
+            raise ConfigurationError("key-derivation parameters exceed safe bounds")
+
         salt = _b64decode(data["wrap_salt"], length=16)
         nonce = _b64decode(data["wrap_nonce"], length=NONCE_SIZE)
         wrapped_key = _b64decode(data["wrapped_key"], length=KEY_SIZE + 16)
@@ -416,6 +455,9 @@ class Authentication:
             wrapped_key=wrapped_key,
             state=state,
             failures=failures,
+            kdf_time_cost=kdf_time_cost,
+            kdf_memory_cost=kdf_memory_cost,
+            kdf_parallelism=kdf_parallelism,
             blocked_until=float(blocked_until),
         )
 
@@ -428,6 +470,9 @@ class Authentication:
             "wrap_salt": _b64encode(record.wrap_salt),
             "wrap_nonce": _b64encode(record.wrap_nonce),
             "wrapped_key": _b64encode(record.wrapped_key),
+            "kdf_time_cost": record.kdf_time_cost,
+            "kdf_memory_cost": record.kdf_memory_cost,
+            "kdf_parallelism": record.kdf_parallelism,
             "state": record.state.value,
             "failures": record.failures,
             "blocked_until": record.blocked_until,
