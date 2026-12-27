@@ -97,6 +97,17 @@ class Authentication:
         clock: Any = time.time,
         sleeper: Any = time.sleep,
     ) -> None:
+        if any(isinstance(value, bool) or not isinstance(value, int) for value in (
+            kdf_time_cost, kdf_memory_cost, kdf_parallelism
+        )):
+            raise ValueError("key-derivation parameters must be integers")
+        if not (
+            1 <= kdf_time_cost <= 10
+            and 1_024 <= kdf_memory_cost <= 262_144
+            and 1 <= kdf_parallelism <= 8
+        ):
+            raise ValueError("key-derivation parameters are outside supported bounds")
+
         self.storage_path = Path(storage_path)
         self.lock_path = Path(lock_path) if lock_path else self.storage_path.with_name(".credentials.lock")
         self.hasher = hasher or PasswordHasher(
